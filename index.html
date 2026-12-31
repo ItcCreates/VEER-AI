@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VEER AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080d18;color:#eaf4ff;
+ font-family:Arial,sans-serif;min-height:100vh;
+ display:flex;justify-content:center;align-items:center;
+}
+.app{text-align:center;width:100%;max-width:480px;padding:25px}
+h1{font-size:42px;letter-spacing:8px;color:#45caff}
+.sub{color:#829bb5;letter-spacing:3px;font-size:11px}
+.orb{
+ width:190px;height:190px;border-radius:50%;
+ margin:55px auto 30px;
+ border:2px solid #28baff;
+ box-shadow:0 0 30px #0879c8, inset 0 0 35px #0879c8;
+ display:flex;align-items:center;justify-content:center;
+ font-size:48px;color:#6bd8ff;
+}
+button{
+ border:1px solid #28baff;background:#10263d;
+ color:white;padding:16px 25px;border-radius:30px;
+ font-size:16px;margin:8px;
+}
+button:active{background:#0879c8}
+#status{color:#51d2ff;margin:20px}
+#heard{color:#c6d9ec;min-height:45px}
+input{
+ width:90%;padding:15px;border-radius:12px;
+ border:1px solid #315777;background:#101c2d;
+ color:white;font-size:16px;margin-top:25px;
+}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>VEER</h1>
+<div class="sub">YOUR PERSONAL AI ASSISTANT</div>
+
+<div class="orb">V</div>
+
+<div id="status">SYSTEM INITIALIZED</div>
+<div id="heard">Namaste Boss! Main VEER hoon.</div>
+
+<button onclick="listen()">🎙 TALK TO VEER</button>
+
+<div>
+<input id="message" placeholder="Type your message...">
+<button onclick="send()">SEND</button>
+</div>
+</div>
+
+<script>
+const statusText=document.getElementById("status");
+const heard=document.getElementById("heard");
+
+function speak(text){
+ const speech=new SpeechSynthesisUtterance(text);
+ speech.lang="hi-IN";
+ speech.rate=1;
+ speechSynthesis.cancel();
+ speechSynthesis.speak(speech);
+}
+
+function listen(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){
+ statusText.innerText="Speech recognition unavailable";
+ return;
+ }
+ const recognition=new SR();
+ recognition.lang="hi-IN";
+ recognition.interimResults=false;
+ statusText.innerText="LISTENING...";
+ recognition.onresult=e=>{
+ const text=e.results[0][0].transcript;
+ heard.innerText="You: "+text;
+ reply(text);
+ };
+ recognition.onerror=()=>{
+ statusText.innerText="MICROPHONE ERROR";
+ };
+ recognition.onend=()=>{
+ if(statusText.innerText==="LISTENING...")
+ statusText.innerText="READY";
+ };
+ recognition.start();
+}
+
+function send(){
+ const input=document.getElementById("message");
+ if(!input.value.trim())return;
+ heard.innerText="You: "+input.value;
+ reply(input.value);
+ input.value="";
+}
+
+function reply(text){
+ statusText.innerText="PROCESSING...";
+ const answer="Maine aapki baat sun li boss. Mera AI brain abhi connect hona baaki hai.";
+ heard.innerText="VEER: "+answer;
+ speak(answer);
+ statusText.innerText="READY";
+}
+</script>
+</body>
+</html>
