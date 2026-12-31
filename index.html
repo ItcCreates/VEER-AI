@@ -6,108 +6,292 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VEER AI</title>
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#080d18;color:#eaf4ff;
- font-family:Arial,sans-serif;min-height:100vh;
- display:flex;justify-content:center;align-items:center;
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #080d19;
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
-.app{text-align:center;width:100%;max-width:480px;padding:25px}
-h1{font-size:42px;letter-spacing:8px;color:#45caff}
-.sub{color:#829bb5;letter-spacing:3px;font-size:11px}
-.orb{
- width:190px;height:190px;border-radius:50%;
- margin:55px auto 30px;
- border:2px solid #28baff;
- box-shadow:0 0 30px #0879c8, inset 0 0 35px #0879c8;
- display:flex;align-items:center;justify-content:center;
- font-size:48px;color:#6bd8ff;
+
+header {
+  padding: 20px;
+  text-align: center;
+  border-bottom: 1px solid #1b2942;
 }
-button{
- border:1px solid #28baff;background:#10263d;
- color:white;padding:16px 25px;border-radius:30px;
- font-size:16px;margin:8px;
+
+header h1 {
+  margin: 0;
+  color: #40a9ff;
+  letter-spacing: 5px;
+  font-size: 30px;
 }
-button:active{background:#0879c8}
-#status{color:#51d2ff;margin:20px}
-#heard{color:#c6d9ec;min-height:45px}
-input{
- width:90%;padding:15px;border-radius:12px;
- border:1px solid #315777;background:#101c2d;
- color:white;font-size:16px;margin-top:25px;
+
+header p {
+  color: #8294ad;
+  font-size: 12px;
+}
+
+main {
+  width: 100%;
+  max-width: 650px;
+  margin: auto;
+  padding: 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.orb {
+  width: 115px;
+  height: 115px;
+  margin: 20px auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #8bd8ff, #0875dc 50%, #10245d);
+  box-shadow: 0 0 35px #0875dc88;
+}
+
+.status {
+  text-align: center;
+  color: #54baff;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+#chat {
+  flex: 1;
+  min-height: 180px;
+  max-height: 45vh;
+  overflow-y: auto;
+  padding: 12px 0;
+}
+
+.message {
+  padding: 13px 15px;
+  margin: 10px 0;
+  border-radius: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.user {
+  background: #123d70;
+  margin-left: 35px;
+}
+
+.veer {
+  background: #172238;
+  margin-right: 35px;
+}
+
+.controls {
+  display: flex;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid #29415f;
+  background: #111d30;
+  color: white;
+  font-size: 15px;
+  outline: none;
+}
+
+button {
+  border: none;
+  border-radius: 12px;
+  padding: 13px;
+  background: #087de0;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+#mic {
+  display: block;
+  margin: 15px auto;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  font-size: 23px;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+footer {
+  text-align: center;
+  color: #62758f;
+  padding: 15px;
+  font-size: 11px;
 }
 </style>
 </head>
+
 <body>
-<div class="app">
-<h1>VEER</h1>
-<div class="sub">YOUR PERSONAL AI ASSISTANT</div>
 
-<div class="orb">V</div>
+<header>
+  <h1>VEER</h1>
+  <p>YOUR PERSONAL AI ASSISTANT</p>
+</header>
 
-<div id="status">SYSTEM INITIALIZED</div>
-<div id="heard">Namaste Boss! Main VEER hoon.</div>
+<main>
+  <div class="orb"></div>
+  <div class="status" id="status">SYSTEM ONLINE • READY</div>
 
-<button onclick="listen()">🎙 TALK TO VEER</button>
+  <div id="chat">
+    <div class="message veer">
+      Namaste Boss! Main VEER hoon. Bataiye, aaj kya karna hai? 
+    </div>
+  </div>
 
-<div>
-<input id="message" placeholder="Type your message...">
-<button onclick="send()">SEND</button>
-</div>
-</div>
+  <div class="controls">
+    <input id="message" type="text"
+      placeholder="Message VEER..."
+      autocomplete="off">
+    <button id="send">Send</button>
+  </div>
+
+  <button id="mic" title="Speak to VEER">🎙️</button>
+</main>
+
+<footer>VEER AI • POWERED BY GEMINI</footer>
 
 <script>
-const statusText=document.getElementById("status");
-const heard=document.getElementById("heard");
+const API_URL =
+  "https://veer-brain.ishaantanwar1209.workers.dev";
 
-function speak(text){
- const speech=new SpeechSynthesisUtterance(text);
- speech.lang="hi-IN";
- speech.rate=1;
- speechSynthesis.cancel();
- speechSynthesis.speak(speech);
+const chat = document.getElementById("chat");
+const input = document.getElementById("message");
+const sendButton = document.getElementById("send");
+const micButton = document.getElementById("mic");
+const statusText = document.getElementById("status");
+
+function addMessage(text, type) {
+  const div = document.createElement("div");
+  div.className = "message " + type;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
 }
 
-function listen(){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){
- statusText.innerText="Speech recognition unavailable";
- return;
- }
- const recognition=new SR();
- recognition.lang="hi-IN";
- recognition.interimResults=false;
- statusText.innerText="LISTENING...";
- recognition.onresult=e=>{
- const text=e.results[0][0].transcript;
- heard.innerText="You: "+text;
- reply(text);
- };
- recognition.onerror=()=>{
- statusText.innerText="MICROPHONE ERROR";
- };
- recognition.onend=()=>{
- if(statusText.innerText==="LISTENING...")
- statusText.innerText="READY";
- };
- recognition.start();
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  window.speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = /[\u0900-\u097F]/.test(text)
+    ? "hi-IN" : "en-IN";
+  speech.rate = 1;
+  window.speechSynthesis.speak(speech);
 }
 
-function send(){
- const input=document.getElementById("message");
- if(!input.value.trim())return;
- heard.innerText="You: "+input.value;
- reply(input.value);
- input.value="";
+async function sendMessage() {
+  const message = input.value.trim();
+  if (!message || sendButton.disabled) return;
+
+  addMessage(message, "user");
+  input.value = "";
+
+  sendButton.disabled = true;
+  micButton.disabled = true;
+  statusText.textContent = "VEER IS THINKING...";
+
+  const replyBubble = addMessage("Thinking...", "veer");
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ message })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Server error");
+    }
+
+    if (!data.reply) {
+      throw new Error("No reply received");
+    }
+
+    replyBubble.textContent = data.reply;
+    speak(data.reply);
+    statusText.textContent = "SYSTEM ONLINE • READY";
+
+  } catch (error) {
+    replyBubble.textContent =
+      "Boss, connection mein problem aa gayi: " +
+      error.message;
+
+    statusText.textContent = "CONNECTION ERROR";
+  } finally {
+    sendButton.disabled = false;
+    micButton.disabled = false;
+    input.focus();
+  }
 }
 
-function reply(text){
- statusText.innerText="PROCESSING...";
- const answer="Maine aapki baat sun li boss. Mera AI brain abhi connect hona baaki hai.";
- heard.innerText="VEER: "+answer;
- speak(answer);
- statusText.innerText="READY";
+sendButton.addEventListener("click", sendMessage);
+
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter") sendMessage();
+});
+
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+if (SpeechRecognition) {
+  const recognition = new SpeechRecognition();
+  recognition.lang = "hi-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  micButton.addEventListener("click", () => {
+    try {
+      recognition.start();
+      statusText.textContent = "LISTENING...";
+    } catch (error) {
+      statusText.textContent = "MICROPHONE BUSY";
+    }
+  });
+
+  recognition.onresult = event => {
+    input.value = event.results[0][0].transcript;
+    sendMessage();
+  };
+
+  recognition.onerror = () => {
+    statusText.textContent = "MICROPHONE ERROR";
+  };
+
+  recognition.onend = () => {
+    if (!sendButton.disabled) {
+      statusText.textContent = "SYSTEM ONLINE • READY";
+    }
+  };
+} else {
+  micButton.disabled = true;
+  micButton.title = "Speech recognition not supported";
 }
 </script>
+
 </body>
 </html>
