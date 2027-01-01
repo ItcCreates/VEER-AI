@@ -224,7 +224,7 @@ async function sendMessage() {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Server error");
+      throw new Error([data.error, data.details].filter(Boolean).join(" — ") || "Server error");
     }
 
     if (!data.reply) {
