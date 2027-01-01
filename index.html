@@ -152,7 +152,7 @@ footer {
 
   <div id="chat">
     <div class="message veer">
-      Namaste Boss! Main VEER hoon. Bataiye, aaj kya karna hai? 
+      Namaste Boss! Main VEER hoon. Bataiye, aaj kya karna hai?
     </div>
   </div>
 
@@ -196,11 +196,13 @@ function speak(text) {
   speech.lang = /[\u0900-\u097F]/.test(text)
     ? "hi-IN" : "en-IN";
   speech.rate = 1;
+
   window.speechSynthesis.speak(speech);
 }
 
 async function sendMessage() {
   const message = input.value.trim();
+
   if (!message || sendButton.disabled) return;
 
   addMessage(message, "user");
@@ -210,7 +212,9 @@ async function sendMessage() {
   micButton.disabled = true;
   statusText.textContent = "VEER IS THINKING...";
 
-  const replyBubble = addMessage("Thinking...", "veer");
+  const replyBubble = addMessage("", "veer");
+  let fullReply = "";
+  let buffer = "";
 
   try {
     const response = await fetch(API_URL, {
@@ -221,18 +225,99 @@ async function sendMessage() {
       body: JSON.stringify({ message })
     });
 
-    const data = await response.json();
-
     if (!response.ok) {
-      throw new Error([data.error, data.details].filter(Boolean).join(" — ") || "Server error");
+      const errorText = await response.text();
+      let errorMessage = errorText;
+
+      try {
+        const errorData = JSON.parse(errorText);
+        errorMessage = [
+          errorData.error,
+          errorData.details
+        ].filter(Boolean).join(" — ") || errorText;
+      } catch {}
+
+      throw new Error(errorMessage);
     }
 
-    if (!data.reply) {
-      throw new Error("No reply received");
+    if (!response.body) {
+      throw new Error("Streaming is not supported by this response.");
     }
 
-    replyBubble.textContent = data.reply;
-    speak(data.reply);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { value, done } = await reader.read();
+
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() || "";
+
+      for (const event of events) {
+        const lines = event.split(/\r?\n/);
+        let eventType = "";
+        const dataLines = [];
+
+        for (const line of lines) {
+          if (line.startsWith("event:")) {
+            eventType = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trimStart());
+          }
+        }
+
+        if (!dataLines.length) continue;
+
+        const dataText = dataLines.join("\n");
+
+        if (dataText === "[DONE]") continue;
+
+        let eventData;
+
+        try {
+          eventData = JSON.parse(dataText);
+        } catch {
+          continue;
+        }
+
+        if (
+          eventType === "error" ||
+          eventData.error
+        ) {
+          throw new Error(
+            eventData.error?.message ||
+            eventData.message ||
+            "Gemini streaming error"
+          );
+        }
+
+        const textDelta =
+          eventData.delta ||
+          eventData.text ||
+          eventData.content?.text ||
+          eventData.item?.content?.text;
+
+        if (typeof textDelta === "string" && textDelta) {
+          fullReply += textDelta;
+          replyBubble.textContent = fullReply;
+          chat.scrollTop = chat.scrollHeight;
+        }
+      }
+    }
+
+    buffer += decoder.decode();
+
+    if (!fullReply.trim()) {
+      throw new Error(
+        "No text received. Gemini's stream format may need adjustment."
+      );
+    }
+
+    speak(fullReply);
     statusText.textContent = "SYSTEM ONLINE • READY";
 
   } catch (error) {
@@ -241,6 +326,7 @@ async function sendMessage() {
       error.message;
 
     statusText.textContent = "CONNECTION ERROR";
+
   } finally {
     sendButton.disabled = false;
     micButton.disabled = false;
@@ -260,6 +346,7 @@ const SpeechRecognition =
 
 if (SpeechRecognition) {
   const recognition = new SpeechRecognition();
+
   recognition.lang = "hi-IN";
   recognition.continuous = false;
   recognition.interimResults = false;
@@ -268,7 +355,7 @@ if (SpeechRecognition) {
     try {
       recognition.start();
       statusText.textContent = "LISTENING...";
-    } catch (error) {
+    } catch {
       statusText.textContent = "MICROPHONE BUSY";
     }
   });
@@ -287,6 +374,7 @@ if (SpeechRecognition) {
       statusText.textContent = "SYSTEM ONLINE • READY";
     }
   };
+
 } else {
   micButton.disabled = true;
   micButton.title = "Speech recognition not supported";
