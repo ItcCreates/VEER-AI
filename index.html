@@ -212,9 +212,71 @@ async function sendMessage() {
   micButton.disabled = true;
   statusText.textContent = "VEER IS THINKING...";
 
-  const replyBubble = addMessage("", "veer");
+  const replyBubble = addMessage("Connecting...", "veer");
+
   let fullReply = "";
   let buffer = "";
+  let gotText = false;
+
+  function processEvent(rawEvent) {
+    const lines = rawEvent.split(/\r?\n/);
+    const dataLines = [];
+
+    for (const line of lines) {
+      if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+
+    if (!dataLines.length) return;
+
+    const dataText = dataLines.join("\n");
+
+    if (dataText === "[DONE]") return;
+
+    let eventData;
+
+    try {
+      eventData = JSON.parse(dataText);
+    } catch {
+      return;
+    }
+
+    const eventType = eventData.event_type;
+
+    if (eventType === "error" || eventData.error) {
+      throw new Error(
+        eventData.error?.message ||
+        eventData.message ||
+        "Gemini stream error"
+      );
+    }
+
+    if (
+      eventType === "step.delta" &&
+      eventData.delta?.type === "text" &&
+      typeof eventData.delta.text === "string"
+    ) {
+      const chunk = eventData.delta.text;
+
+      if (chunk) {
+        gotText = true;
+        fullReply += chunk;
+
+        replyBubble.textContent = fullReply;
+        statusText.textContent = "VEER IS RESPONDING...";
+
+        chat.scrollTop = chat.scrollHeight;
+      }
+    }
+
+    if (
+      eventType === "interaction.completed" &&
+      eventData.interaction?.status === "failed"
+    ) {
+      throw new Error("Gemini interaction failed.");
+    }
+  }
 
   try {
     const response = await fetch(API_URL, {
@@ -241,7 +303,7 @@ async function sendMessage() {
     }
 
     if (!response.body) {
-      throw new Error("Streaming is not supported by this response.");
+      throw new Error("Streaming response unavailable.");
     }
 
     const reader = response.body.getReader();
@@ -258,70 +320,28 @@ async function sendMessage() {
       buffer = events.pop() || "";
 
       for (const event of events) {
-        const lines = event.split(/\r?\n/);
-        let eventType = "";
-        const dataLines = [];
-
-        for (const line of lines) {
-          if (line.startsWith("event:")) {
-            eventType = line.slice(6).trim();
-          } else if (line.startsWith("data:")) {
-            dataLines.push(line.slice(5).trimStart());
-          }
-        }
-
-        if (!dataLines.length) continue;
-
-        const dataText = dataLines.join("\n");
-
-        if (dataText === "[DONE]") continue;
-
-        let eventData;
-
-        try {
-          eventData = JSON.parse(dataText);
-        } catch {
-          continue;
-        }
-
-        if (
-          eventType === "error" ||
-          eventData.error
-        ) {
-          throw new Error(
-            eventData.error?.message ||
-            eventData.message ||
-            "Gemini streaming error"
-          );
-        }
-
-        const textDelta =
-          eventData.delta ||
-          eventData.text ||
-          eventData.content?.text ||
-          eventData.item?.content?.text;
-
-        if (typeof textDelta === "string" && textDelta) {
-          fullReply += textDelta;
-          replyBubble.textContent = fullReply;
-          chat.scrollTop = chat.scrollHeight;
-        }
+        processEvent(event);
       }
     }
 
     buffer += decoder.decode();
 
-    if (!fullReply.trim()) {
+    if (buffer.trim()) {
+      processEvent(buffer);
+    }
+
+    if (!gotText || !fullReply.trim()) {
       throw new Error(
-        "No text received. Gemini's stream format may need adjustment."
+        "No text received from Gemini. Check the stream format."
       );
     }
 
-    speak(fullReply);
     statusText.textContent = "SYSTEM ONLINE • READY";
+    speak(fullReply);
 
   } catch (error) {
     replyBubble.textContent =
+      (fullReply ? fullReply + "\n\n" : "") +
       "Boss, connection mein problem aa gayi: " +
       error.message;
 
